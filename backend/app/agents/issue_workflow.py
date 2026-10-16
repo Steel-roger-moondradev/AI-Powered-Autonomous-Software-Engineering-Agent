@@ -11,8 +11,7 @@ from app.tools.repository_explorer import (
     search_repository,
     read_repository_file,
 )
-
-
+from app.agents.patch_node import generate_patch_node
 async def fetch_issue_node(
     state: PatchPilotState,
 ) -> dict:
@@ -54,12 +53,38 @@ def route_after_fetch(state: PatchPilotState) -> str:
     return "analyze"
 
 
+
+def route_after_fetch(state: PatchPilotState) -> str:
+    if state.get("status") == "failed":
+        return "end"
+
+    if not state.get("repo_path"):
+        return "end"
+
+    return "analyze"
+
+
+def route_after_analysis(state: PatchPilotState) -> str:
+    if state.get("status") == "failed":
+        return "end"
+
+    return "explore"
+
+
+def route_after_exploration(state: PatchPilotState) -> str:
+    if state.get("status") == "failed":
+        return "end"
+
+    return "patch"
+
+
 def build_issue_workflow():
     graph = StateGraph(PatchPilotState)
 
     graph.add_node("fetch_issue", fetch_issue_node)
     graph.add_node("issue_analyst", issue_analyst_node)
     graph.add_node("repository_explorer", repository_explorer_node)
+    graph.add_node("generate_patch", generate_patch_node)
 
     graph.add_edge(START, "fetch_issue")
 
@@ -72,10 +97,28 @@ def build_issue_workflow():
         },
     )
 
-    graph.add_edge("issue_analyst", "repository_explorer")
-    graph.add_edge("repository_explorer", END)
+    graph.add_conditional_edges(
+        "issue_analyst",
+        route_after_analysis,
+        {
+            "end": END,
+            "explore": "repository_explorer",
+        },
+    )
+
+    graph.add_conditional_edges(
+        "repository_explorer",
+        route_after_exploration,
+        {
+            "end": END,
+            "patch": "generate_patch",
+        },
+    )
+
+    graph.add_edge("generate_patch", END)
 
     return graph.compile()
+
 
 
 async def issue_analyst_node(state: PatchPilotState) -> dict:

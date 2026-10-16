@@ -24,3 +24,7 @@ class PatchPilotState(TypedDict, total=False):
 
     status: str
     errors: list[str]
+
+    patch_proposal: dict
+patch_diff: str
+patch_validation: dict
