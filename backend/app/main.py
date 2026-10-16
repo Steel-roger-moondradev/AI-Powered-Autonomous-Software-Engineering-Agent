@@ -1,24 +1,36 @@
+
 from fastapi import FastAPI
 
+from app.api.github import router as github_router
+from app.config import get_settings
+
+settings = get_settings()
+
 app = FastAPI(
-    title="PatchPilot API",
-    description="AI-powered autonomous software engineering agent",
-    version="0.1.0",
+    title=settings.app_name,
+    description="Multi-agent AI software engineering assistant",
+    version="0.2.0",
+    debug=settings.debug,
+)
+
+app.include_router(
+    github_router,
+    prefix=settings.api_prefix,
 )
 
 
-@app.get("/")
-def root():
+@app.get("/health", tags=["Health"])
+def health_check() -> dict[str, str]:
     return {
-        "message": "PatchPilot API is running",
-        "docs": "/docs",
+        "status": "healthy",
+        "app": settings.app_name,
+        "environment": settings.app_env,
     }
 
 
-@app.get("/health")
-def health_check():
+@app.get("/", tags=["Root"])
+def root() -> dict[str, str]:
     return {
-        "status": "healthy",
-        "app": "PatchPilot",
-        "environment": "development",
+        "message": "Welcome to PatchPilot API",
+        "docs": "/docs",
     }
