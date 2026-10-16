@@ -3,6 +3,7 @@ from fastapi import FastAPI
 
 from app.api.github import router as github_router
 from app.config import get_settings
+from app.api.repositories import router as repositories_router
 
 settings = get_settings()
 
@@ -17,7 +18,10 @@ app.include_router(
     github_router,
     prefix=settings.api_prefix,
 )
-
+app.include_router(
+    repositories_router,
+    prefix=settings.api_prefix,
+)
 
 @app.get("/health", tags=["Health"])
 def health_check() -> dict[str, str]:
