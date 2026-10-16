@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from app.api.github import router as github_router
 from app.config import get_settings
 from app.api.repositories import router as repositories_router
+from app.api.workflows import router as workflows_router
 
 settings = get_settings()
 
@@ -20,6 +21,10 @@ app.include_router(
 )
 app.include_router(
     repositories_router,
+    prefix=settings.api_prefix,
+)
+app.include_router(
+    workflows_router,
     prefix=settings.api_prefix,
 )
 
