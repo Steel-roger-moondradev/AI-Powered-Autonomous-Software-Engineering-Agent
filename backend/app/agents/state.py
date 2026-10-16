@@ -1,27 +1,26 @@
-
-from typing import Any, TypedDict
+from typing import Any
+from typing_extensions import TypedDict
 
 
 class PatchPilotState(TypedDict, total=False):
-    # Input
     owner: str
     repo: str
     issue_number: int
 
-    # GitHub issue
-    issue: dict[str, Any]
-
-    # Repository analysis (populated in later days)
-    repository_tree: dict[str, Any]
+    # Repository access
+    repo_path: str
+    repository_tree: list[str]
     relevant_files: list[dict[str, Any]]
     search_results: list[dict[str, Any]]
 
-    # Future agent outputs
+    # Issue analysis
+    issue: dict[str, Any]
     analysis: dict[str, Any]
     proposed_changes: list[dict[str, Any]]
+
+    # Future workflow stages
     test_results: dict[str, Any]
     review: dict[str, Any]
 
-    # Workflow tracking
     status: str
     errors: list[str]

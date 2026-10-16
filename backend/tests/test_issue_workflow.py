@@ -43,6 +43,7 @@ async def test_workflow_handles_github_error(monkeypatch):
             "issue_number": 42,
         }
     )
+    print("WORKFLOW RESULT:", result)
 
     assert result["status"] == "failed"
     assert "Issue not found" in result["errors"][0]

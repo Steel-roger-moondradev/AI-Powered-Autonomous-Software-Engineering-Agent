@@ -4,6 +4,13 @@ from langgraph.graph import END, START, StateGraph
 
 from app.agents.state import PatchPilotState
 from app.services.github import get_issue
+from app.agents.issue_analyst import analyze_issue
+
+from app.tools.repository_explorer import (
+    list_repository_files,
+    search_repository,
+    read_repository_file,
+)
 
 
 async def fetch_issue_node(
@@ -34,17 +41,115 @@ async def fetch_issue_node(
             "status": "failed",
             "errors": ["Unexpected error while fetching the GitHub issue"],
         }
+def route_after_fetch(state: PatchPilotState) -> str:
+    """Decide whether the workflow should continue after fetching an issue."""
+
+    if state.get("status") == "failed":
+        return "end"
+
+    # If no local repository path is provided, stop after fetching.
+    if not state.get("repo_path"):
+        return "end"
+
+    return "analyze"
 
 
 def build_issue_workflow():
     graph = StateGraph(PatchPilotState)
 
     graph.add_node("fetch_issue", fetch_issue_node)
+    graph.add_node("issue_analyst", issue_analyst_node)
+    graph.add_node("repository_explorer", repository_explorer_node)
 
     graph.add_edge(START, "fetch_issue")
-    graph.add_edge("fetch_issue", END)
+
+    graph.add_conditional_edges(
+        "fetch_issue",
+        route_after_fetch,
+        {
+            "end": END,
+            "analyze": "issue_analyst",
+        },
+    )
+
+    graph.add_edge("issue_analyst", "repository_explorer")
+    graph.add_edge("repository_explorer", END)
 
     return graph.compile()
 
 
+async def issue_analyst_node(state: PatchPilotState) -> dict:
+    issue = state.get("issue")
+
+    if not issue:
+        return {
+            "status": "failed",
+            "errors": ["Cannot analyze an issue that was not fetched."],
+        }
+
+    try:
+        analysis = await analyze_issue(issue)
+
+        return {
+            "analysis": analysis,
+            "status": "analyzed",
+        }
+    except Exception as exc:
+        return {
+            "status": "failed",
+            "errors": [
+                f"Issue analysis failed: {type(exc).__name__}"
+            ],
+        }
+
+
+
+async def repository_explorer_node(
+    state: PatchPilotState,
+) -> dict:
+    repo_path = state.get("repo_path")
+    analysis = state.get("analysis", {})
+
+    if state.get("status") == "failed":
+        return {}
+
+    if not repo_path:
+        return {
+            "status": "failed",
+            "errors": ["Repository path is missing."],
+        }
+
+    try:
+        tree = list_repository_files(repo_path)
+
+        terms = analysis.get("search_terms", [])
+        if not terms:
+            terms = [state.get("issue", {}).get("title", "")]
+
+        terms = [term for term in terms if term.strip()]
+        matches = search_repository(repo_path, terms)
+
+        relevant_paths = list(dict.fromkeys(
+            match["file"] for match in matches
+        ))[:10]
+
+        relevant_files = [
+            read_repository_file(repo_path, path)
+            for path in relevant_paths
+        ]
+
+        return {
+            "repository_tree": tree,
+            "search_results": matches,
+            "relevant_files": relevant_files,
+            "status": "completed",
+        }
+
+    except Exception as exc:
+        return {
+            "status": "failed",
+            "errors": [
+                f"Repository exploration failed: {type(exc).__name__}"
+            ],
+        }
 issue_workflow = build_issue_workflow()

@@ -19,3 +19,7 @@ __pycache__/
 # Logs and generated data
 *.log
 data/
+.env
+.venv/
+__pycache__/
+.pytest_cache/
