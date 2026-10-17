@@ -34,11 +34,42 @@ async def generate_patch_node(state: dict) -> dict:
             ],
         }
 
+    repair_context = state.get("repair_context") or {}
+
+    if repair_context:
+        repair_instructions = f"""
+This is a repair attempt.
+
+Previous test results:
+{repair_context.get("test_results", {})}
+
+Reviewer findings:
+{repair_context.get("review", {})}
+
+Previous diff:
+{repair_context.get("previous_diff", "")}
+
+Fix the identified problems while preserving the
+original issue's acceptance criteria.
+
+Do not remove, weaken, or bypass tests merely to
+make the test suite pass.
+
+Return a complete, new structured patch proposal.
+"""
+    else:
+        repair_instructions = """
+Generate an initial patch proposal for the issue.
+Preserve existing behavior except where changes are
+required to satisfy the issue.
+"""
+
     try:
         proposal = await generate_patch(
             issue=issue,
             analysis=analysis,
             relevant_files=relevant_files,
+            repair_instructions=repair_instructions,
         )
 
         validation = validate_patch(
@@ -51,14 +82,18 @@ async def generate_patch_node(state: dict) -> dict:
         if not diff.strip():
             return {
                 "status": "failed",
-                "errors": ["The proposed patch contains no changes."],
+                "errors": [
+                    "The proposed patch contains no changes."
+                ],
             }
 
         return {
             "patch_proposal": validation,
             "patch_validation": validation,
             "patch_diff": diff,
+            "diff": diff,
             "status": "patch_proposed",
+            "errors": [],
         }
 
     except Exception as exc:

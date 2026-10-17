@@ -5,13 +5,19 @@ from langgraph.graph import END, START, StateGraph
 from app.agents.state import PatchPilotState
 from app.services.github import get_issue
 from app.agents.issue_analyst import analyze_issue
-
+from app.agents.repair_controller import (
+    prepare_repair,
+    route_after_review,
+)
+from app.agents.sandbox_node import sandbox_tests_node
 from app.tools.repository_explorer import (
     list_repository_files,
     search_repository,
     read_repository_file,
 )
 from app.agents.patch_node import generate_patch_node
+from app.agents.reviewer import review_patch
+
 async def fetch_issue_node(
     state: PatchPilotState,
 ) -> dict:
@@ -78,6 +84,17 @@ def route_after_exploration(state: PatchPilotState) -> str:
     return "patch"
 
 
+def route_after_repair(state: PatchPilotState) -> str:
+    if state.get("status") in {
+        "needs_human_review",
+        "failed",
+    }:
+        return "human_review"
+
+    return "generate_patch"
+
+
+    return "patch_node"
 def build_issue_workflow():
     graph = StateGraph(PatchPilotState)
 
@@ -85,6 +102,9 @@ def build_issue_workflow():
     graph.add_node("issue_analyst", issue_analyst_node)
     graph.add_node("repository_explorer", repository_explorer_node)
     graph.add_node("generate_patch", generate_patch_node)
+    graph.add_node("sandbox_tests", sandbox_tests_node)
+    graph.add_node("reviewer", review_patch)
+    graph.add_node("prepare_repair", prepare_repair)
 
     graph.add_edge(START, "fetch_issue")
 
@@ -115,9 +135,41 @@ def build_issue_workflow():
         },
     )
 
-    graph.add_edge("generate_patch", END)
+    graph.add_conditional_edges(
+        "generate_patch",
+        lambda state: (
+            "end" if state.get("status") == "failed"
+            else "test"
+        ),
+        {
+            "end": END,
+            "test": "sandbox_tests",
+        },
+    )
+
+    graph.add_edge("sandbox_tests", "reviewer")
+
+    graph.add_conditional_edges(
+        "reviewer",
+        route_after_review,
+        {
+            "passed_review": END,
+            "repair": "prepare_repair",
+            "human_review": END,
+        },
+    )
+
+    graph.add_conditional_edges(
+        "prepare_repair",
+        route_after_repair,
+        {
+            "generate_patch": "generate_patch",
+            "human_review": END,
+        },
+    )
 
     return graph.compile()
+
 
 
 
