@@ -41,3 +41,18 @@ class WorkflowRun(Base):
         onupdate=utc_now,
         nullable=False,
     )
+    approval_status: Mapped[str] = mapped_column(
+    String(20),
+    nullable=False,
+    default="pending",
+    )
+
+    approved_patch_hash: Mapped[str | None] = mapped_column(
+        String(64),
+        nullable=True,
+    )
+
+    pull_request_url: Mapped[str | None] = mapped_column(
+        String(500),
+        nullable=True,
+    )
