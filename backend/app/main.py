@@ -5,6 +5,8 @@ from app.api.github import router as github_router
 from app.config import get_settings
 from app.api.repositories import router as repositories_router
 from app.api.workflows import router as workflows_router
+from app.db.database import Base, engine
+from app.db import models  # Registers database models with Base
 
 settings = get_settings()
 
@@ -14,6 +16,10 @@ app = FastAPI(
     version="0.2.0",
     debug=settings.debug,
 )
+
+@app.on_event("startup")
+def initialize_database() -> None:
+    Base.metadata.create_all(bind=engine)
 
 app.include_router(
     github_router,

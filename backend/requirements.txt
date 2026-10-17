@@ -8,3 +8,4 @@ httpx
 GitPython
 groq
 pytest-asyncio
+sqlalchemy
