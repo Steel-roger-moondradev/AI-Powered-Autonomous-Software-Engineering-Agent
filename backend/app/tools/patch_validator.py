@@ -5,6 +5,7 @@ from app.agents.patch_models import PatchProposal
 
 
 MAX_PATCH_BYTES = 500_000
+PROTECTED_NAMES = {".env", ".venv", "venv", "node_modules"}
 
 
 def validate_patch(
@@ -17,7 +18,7 @@ def validate_patch(
         raise ValueError("Repository root is not a directory.")
 
     patch = PatchProposal.model_validate(proposal)
-    seen_paths = set()
+    seen_paths: set[str] = set()
     total_bytes = 0
     validated_changes = []
 
@@ -33,17 +34,27 @@ def validate_patch(
         if "\\" in change.path:
             raise ValueError("Use normalized POSIX-style paths.")
 
-        if change.path in seen_paths:
+        
+        # Normalize paths for case-insensitive security checks.
+        normalized_path = change.path.casefold()
+        normalized_parts = {part.casefold() for part in relative.parts}
+
+        # Reject duplicate paths, including case variations such as app.py / APP.PY.
+        if normalized_path in seen_paths:
             raise ValueError("Duplicate file changes are not allowed.")
 
-        seen_paths.add(change.path)
+        seen_paths.add(normalized_path)
 
-        if change.path.startswith(".git/"):
+        # Prevent modifications to Git metadata.
+        if ".git" in normalized_parts:
             raise ValueError("Git metadata cannot be modified.")
 
-        if any(part in {".env", ".venv", "node_modules"}
-               for part in relative.parts):
+        # Protect sensitive files and dependency/environment directories.
+        protected_names = {".env", ".venv", "venv", "node_modules"}
+
+        if normalized_parts & PROTECTED_NAMES:
             raise ValueError("Protected paths cannot be modified.")
+
 
         target = (root / relative).resolve(strict=False)
 

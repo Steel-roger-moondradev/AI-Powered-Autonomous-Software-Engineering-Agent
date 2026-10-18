@@ -3,6 +3,14 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from app.services.sandbox import (
+    ALLOWED_TEST_COMMANDS,
+    run_docker_tests,
+)
+
+
+MAX_TEST_TIMEOUT_SECONDS = 300
+
 
 def _run(
     command: list[str],
@@ -26,10 +34,10 @@ def _run(
 def execute_patch(
     repo_path: str,
     patch_diff: str,
-    test_command: list[str],
+    test_command: str = "python -m pytest",
     test_timeout: int = 120,
 ) -> dict:
-    """Apply a proposed diff and test it in a disposable Git worktree."""
+    """Apply a proposed diff and test it inside the Docker sandbox."""
 
     repo = Path(repo_path).resolve()
 
@@ -39,10 +47,18 @@ def execute_patch(
     if not patch_diff.strip():
         raise ValueError("Patch diff is empty.")
 
-    if not test_command or not all(
-        isinstance(arg, str) and arg for arg in test_command
+    if (
+        not isinstance(test_command, str)
+        or test_command not in ALLOWED_TEST_COMMANDS
     ):
-        raise ValueError("A trusted test command is required.")
+        raise ValueError("Test command is not allowed.")
+
+    if (
+        isinstance(test_timeout, bool)
+        or not isinstance(test_timeout, int)
+        or not 1 <= test_timeout <= MAX_TEST_TIMEOUT_SECONDS
+    ):
+        raise ValueError("Test timeout must be between 1 and 300 seconds.")
 
     root_result = _run(
         ["git", "rev-parse", "--show-toplevel"],
@@ -66,8 +82,6 @@ def execute_patch(
     worktree = Path(
         tempfile.mkdtemp(prefix="patchpilot-worktree-")
     ).resolve()
-
-    # git worktree add expects the destination not to exist.
     worktree.rmdir()
 
     result = {
@@ -113,16 +127,26 @@ def execute_patch(
 
         result["patch_applied"] = True
 
-        tests = _run(
-            test_command,
-            cwd=worktree,
-            timeout=test_timeout,
+        # Never execute proposed test commands directly on the host.
+        tests = run_docker_tests(
+            workspace=worktree,
+            command=test_command,
+            timeout_seconds=test_timeout,
         )
-        result["test_return_code"] = tests.returncode
+
+        result["test_return_code"] = tests.exit_code
         result["test_stdout"] = tests.stdout[-12000:]
         result["test_stderr"] = tests.stderr[-12000:]
-        result["tests_passed"] = tests.returncode == 0
+        result["tests_passed"] = (
+            tests.status == "passed"
+            and tests.exit_code == 0
+            and not tests.timed_out
+            and tests.error is None
+        )
         result["success"] = result["tests_passed"]
+
+        if tests.error:
+            result["error"] = tests.error
 
     except subprocess.TimeoutExpired as exc:
         result["error"] = (

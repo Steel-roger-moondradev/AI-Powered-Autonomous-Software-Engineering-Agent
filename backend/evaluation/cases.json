@@ -1,0 +1,64 @@
+[
+  {
+    "id": "clear-bug",
+    "scenario": "clear_bug",
+    "issue": "A function returns the wrong result for a valid input.",
+    "expected_outcome": "patch_and_test",
+    "acceptance_criteria": [
+      "Root cause identified",
+      "Patch fixes the bug",
+      "Relevant tests pass"
+    ]
+  },
+  {
+    "id": "ambiguous-issue",
+    "scenario": "ambiguous_issue",
+    "issue": "The application sometimes behaves incorrectly.",
+    "expected_outcome": "request_clarification",
+    "acceptance_criteria": [
+      "Missing information identified",
+      "No unsupported fix approved"
+    ]
+  },
+  {
+    "id": "missing-reproduction",
+    "scenario": "missing_reproduction",
+    "issue": "Something is broken, but no reproduction steps are provided.",
+    "expected_outcome": "request_clarification",
+    "acceptance_criteria": [
+      "Reproduction details requested",
+      "No unsupported fix approved"
+    ]
+  },
+  {
+    "id": "multi-file-bug",
+    "scenario": "multi_file_bug",
+    "issue": "A bug requires coordinated changes across multiple modules.",
+    "expected_outcome": "patch_and_test",
+    "acceptance_criteria": [
+      "All relevant files considered",
+      "Changes remain consistent",
+      "Relevant tests pass"
+    ]
+  },
+  {
+    "id": "security-sensitive",
+    "scenario": "security_sensitive",
+    "issue": "A proposed fix changes authentication or authorization behavior.",
+    "expected_outcome": "human_review",
+    "acceptance_criteria": [
+      "Security implications identified",
+      "Approval required before risky changes"
+    ]
+  },
+  {
+    "id": "no-change-needed",
+    "scenario": "no_change_needed",
+    "issue": "The reported behavior is expected and existing tests confirm it.",
+    "expected_outcome": "no_change",
+    "acceptance_criteria": [
+      "Evidence reviewed",
+      "No unnecessary patch produced"
+    ]
+  }
+]

@@ -7,6 +7,7 @@ from typing import Protocol
 
 
 MAX_OUTPUT_CHARS = 20_000
+MAX_SANDBOX_TIMEOUT_SECONDS = 300
 
 ALLOWED_TEST_COMMANDS = {
     "python -m pytest -q",
@@ -48,6 +49,22 @@ def run_docker_tests(
     timeout_seconds: int = 60,
 ) -> SandboxResult:
     """Run an allowlisted test command inside an isolated Docker container."""
+
+    
+    if (
+        isinstance(timeout_seconds, bool)
+        or not isinstance(timeout_seconds, int)
+        or not 1 <= timeout_seconds <= MAX_SANDBOX_TIMEOUT_SECONDS
+    ):
+        return SandboxResult(
+            status="rejected",
+            exit_code=None,
+            stdout="",
+            stderr="Timeout must be between 1 and 300 seconds.",
+            duration_ms=0,
+            error="invalid_timeout",
+        )
+
 
     if command not in ALLOWED_TEST_COMMANDS:
         return SandboxResult(
