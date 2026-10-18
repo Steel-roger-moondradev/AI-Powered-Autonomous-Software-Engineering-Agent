@@ -9,3 +9,4 @@ GitPython
 groq
 pytest-asyncio
 sqlalchemy
+langgraph==1.2.15
