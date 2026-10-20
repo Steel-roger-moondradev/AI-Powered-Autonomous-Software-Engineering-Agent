@@ -1,4 +1,4 @@
-
+import traceback
 from app.agents.patch_generator import generate_patch
 from app.tools.patch_validator import validate_patch
 from app.tools.diff_generator import generate_unified_diff
@@ -97,9 +97,11 @@ required to satisfy the issue.
         }
 
     except Exception as exc:
+        traceback.print_exc()
+
         return {
             "status": "failed",
             "errors": [
-                f"Patch generation failed: {type(exc).__name__}"
+                f"Patch generation failed: {type(exc).__name__}: {exc}"
             ],
         }

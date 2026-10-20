@@ -9,10 +9,10 @@ from app.config import get_settings
 
 
 class IssueAnalysis(BaseModel):
-    summary: str
     issue_type: Literal[
         "bug",
         "feature",
+        "enhancement",
         "performance",
         "security",
         "documentation",
@@ -31,6 +31,7 @@ async def analyze_issue(issue: dict) -> dict:
     settings = get_settings()
     client = get_llm_client()
 
+    
     prompt = f"""
 Analyze the following software issue.
 
@@ -42,8 +43,11 @@ Issue:
 
 Return a JSON object containing:
 - summary
-- issue_type
-- severity
+- issue_type: choose exactly one of:
+  bug, feature, enhancement, performance, security,
+  documentation, unknown
+- severity: choose exactly one of:
+  low, medium, high, critical
 - expected_behavior
 - actual_behavior
 - root_cause_hypotheses
@@ -51,10 +55,15 @@ Return a JSON object containing:
 - suspected_files
 - investigation_steps
 
+Use "enhancement" for improvements or removal of existing
+functionality, "feature" for new functionality, and "bug"
+for unintended behavior.
+
 Use only the supplied evidence. Do not claim to have inspected
 files or confirmed a root cause. Use empty arrays when evidence
 is insufficient. Keep file paths relative to the repository.
 """
+
 
     response = await client.chat.completions.create(
         model=settings.llm_model,

@@ -409,7 +409,7 @@ function App() {
                     <div className="mb-3 flex items-center justify-between">
                       <span className="eyebrow">Current run</span>
                       <span className="mono text-[10px] text-[#73776b]">
-                        {runId ? runId.slice(0, 12) : "—"}
+                        {typeof runId === "string" ? runId.slice(0, 12) : "—"}
                       </span>
                     </div>
                     <div className="flex items-center gap-3">

@@ -49,7 +49,16 @@ def test_issue_analysis_persists_result(client, monkeypatch):
         }
 
     monkeypatch.setattr(workflow_api.issue_workflow, "ainvoke", fake_invoke)
-
+    monkeypatch.setattr(
+    workflow_api,
+    "clone_repository",
+    lambda url: {
+        "owner": "example",
+        "repo": "demo",
+        "path": "/tmp/example/demo",
+        "already_cloned": True,
+    },
+)
     response = client.post(
         "/api/v1/workflows/issue-analysis",
         json={"owner": "example", "repo": "demo", "issue_number": 42},
@@ -74,7 +83,16 @@ def test_issue_analysis_persists_failure(client, monkeypatch):
         }
 
     monkeypatch.setattr(workflow_api.issue_workflow, "ainvoke", fake_invoke)
-
+    monkeypatch.setattr(
+    workflow_api,
+    "clone_repository",
+    lambda url: {
+        "owner": "example",
+        "repo": "demo",
+        "path": "/tmp/example/demo",
+        "already_cloned": True,
+    },
+)
     response = client.post(
         "/api/v1/workflows/issue-analysis",
         json={"owner": "example", "repo": "demo", "issue_number": 42},
